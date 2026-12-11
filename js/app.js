@@ -196,8 +196,14 @@
       return '<span class="mv' + (i === S.idx ? ' cur' : '') + '" data-i="' + i + '">' + S.history[i].san + '</span>';
     }
     list.innerHTML = html;
+    if (list.classList.contains('hidden')) return;
+    // 페이지는 움직이지 않고 기보 칸 안에서만 스크롤
     var curEl = list.querySelector('.cur');
-    if (curEl) curEl.scrollIntoView({ block: 'nearest' });
+    if (curEl) {
+      var top = curEl.offsetTop - list.offsetTop;
+      if (top < list.scrollTop) list.scrollTop = top;
+      else if (top + curEl.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = top + curEl.offsetHeight - list.clientHeight;
+    }
   }
 
   // ------------------------------------------------------------ 게임 시작
@@ -609,6 +615,11 @@
     };
     $('btnFlip').onclick = function () { if (!S.history.length) return; S.flipped = !S.flipped; buildBoard(); render(); };
     $('btnHint').onclick = hint;
+    $('btnMoves').onclick = function () {
+      var list = $('moveList'), open = list.classList.toggle('hidden') === false;
+      $('btnMoves').textContent = open ? '📜 기보 숨기기' : '📜 기보 보기';
+      if (open) renderMoves();
+    };
     $('btnRules').onclick = function () { show('rulesModal'); };
     $('btnRulesClose').onclick = function () { hide('rulesModal'); };
     $('moveList').addEventListener('click', function (e) {

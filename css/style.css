@@ -100,7 +100,8 @@ button.primary:hover:not(:disabled) { background: #ffd65c; }
 .side { width: 290px; background: var(--panel); border-radius: 12px; padding: 14px; }
 .side h2 { margin: 14px 0 8px; font-size: 16px; color: var(--muted); }
 .side-buttons { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.move-list { max-height: 440px; overflow-y: auto; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 15px; }
+.moves-toggle { width: 100%; margin-top: 12px; }
+.move-list { margin-top: 8px; max-height: 440px; position: relative; overflow-y: auto; font-family: "DejaVu Sans Mono", Consolas, monospace; font-size: 15px; }
 .mrow { display: grid; grid-template-columns: 38px 1fr 1fr; gap: 4px; padding: 2px 0; }
 .mrow .num { color: var(--muted); }
 .mv { padding: 2px 6px; border-radius: 6px; cursor: pointer; }
