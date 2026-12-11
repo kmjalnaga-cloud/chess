@@ -20,7 +20,8 @@
     selected: -1, targets: [],
     pop: -1, popTimer: null,
     hint: null,
-    aiThinking: false, aiReq: 0
+    aiThinking: false, aiReq: 0,
+    facing: (function () { try { return localStorage.getItem('chess.facing') === '1'; } catch (e) { return false; } })()
   };
 
   var $ = function (id) { return document.getElementById(id); };
@@ -143,7 +144,21 @@
     var showResume = S.mode === 'ai' && !atEnd() && !st.over && act.turn !== S.playerColor;
     $('resumeBar').classList.toggle('hidden', !showResume);
     $('btnHint').classList.toggle('hidden', S.mode !== 'practice');
+    applyFacing();
     $('modeLabel').textContent = MODE_KO[S.mode] + (S.mode === 'ai' ? ' · ' + LEVEL_KO[S.level] : '');
+  }
+
+  // 마주 보기 (2인 전용): 윗줄 색의 말과 이름표를 180도 회전
+  function applyFacing() {
+    var on = S.mode === '2p' && S.facing;
+    var topColor = S.flipped ? 'w' : 'b';
+    boardEl.classList.toggle('face-w', on && topColor === 'w');
+    boardEl.classList.toggle('face-b', on && topColor === 'b');
+    $('topPlayer').classList.toggle('facing', on);
+    var btn = $('btnFace');
+    btn.classList.toggle('hidden', S.mode !== '2p');
+    btn.classList.toggle('on-state', !!S.facing);
+    btn.textContent = '🔃 마주 보기' + (S.facing ? ' ✓' : '');
   }
 
   function winnerName(c) {
@@ -612,6 +627,12 @@
     $('btnResume').onclick = function () {
       S.history = S.history.slice(0, S.idx + 1);
       render(); autosave(); maybeAI();
+    };
+    $('btnFace').onclick = function () {
+      S.facing = !S.facing;
+      try { localStorage.setItem('chess.facing', S.facing ? '1' : ''); } catch (e) { /* 무시 */ }
+      applyFacing();
+      toast(S.facing ? '🔃 윗줄 말을 맞은편에서 보기 좋게 돌렸어요' : '말 방향을 원래대로 돌렸어요');
     };
     $('btnFlip').onclick = function () { if (!S.history.length) return; S.flipped = !S.flipped; buildBoard(); render(); };
     $('btnHint').onclick = hint;

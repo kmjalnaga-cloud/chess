@@ -76,10 +76,14 @@ button.primary:hover:not(:disabled) { background: #ffd65c; }
 /* 기물 */
 .piece { position: relative; z-index: 2; font-size: calc(var(--sq) * .8); line-height: 1; pointer-events: none;
   font-family: "Segoe UI Symbol", "Noto Sans Symbols 2", "DejaVu Sans", "Arial Unicode MS", serif;
-  font-variant-emoji: text; transition: transform .2s; }
+  font-variant-emoji: text; transition: transform .2s, rotate .4s; }
 .piece.w { color: #fff; -webkit-text-stroke: 1.6px #1a1a1a; text-shadow: 0 3px 4px #0007; }
 .piece.b { color: #1d1d1d; -webkit-text-stroke: 1px #000; text-shadow: 0 2px 4px #fff5; }
 .sq.selected .piece { transform: scale(1.1); }
+/* 마주 보기: 윗줄(상대편) 말을 180도 돌려 맞은편에서 똑바로 보이게 */
+.board.face-w .piece.w, .board.face-b .piece.b { rotate: 180deg; }
+.player-row.facing { rotate: 180deg; }
+button.on-state { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent) inset; }
 
 /* 방금 둔 말 — 커졌다가 반짝이며 천천히 돌아옴 */
 .piece.pop { animation: placed 2s ease-out; }
