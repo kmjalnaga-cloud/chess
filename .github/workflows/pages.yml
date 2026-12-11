@@ -2,7 +2,7 @@ name: GitHub Pages 배포
 
 on:
   push:
-    branches: [main]
+    branches: [main, ccr-39a923b8-qtkunq]
   workflow_dispatch:
 
 permissions:
