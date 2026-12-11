@@ -11,7 +11,7 @@ permissions:
   id-token: write
 
 concurrency:
-  group: pages
+  group: pages-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -24,8 +24,10 @@ jobs:
           node-version: 20
       - run: node tests/perft.js
 
+  # Pages 배포는 허용된 브랜치에서만 실행 (main 에서는 테스트만)
   deploy:
     needs: test
+    if: github.ref_name != 'main'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
