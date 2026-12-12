@@ -224,6 +224,7 @@
   // ------------------------------------------------------------ 게임 시작
   function newGame(mode, opts) {
     opts = opts || {};
+    abortAnim();
     cancelAI();
     S.mode = mode;
     if (opts.level) S.level = opts.level;
@@ -248,13 +249,14 @@
 
   // ------------------------------------------------------------ 클릭
   function canHumanMove() {
-    if (!S.history.length || S.aiThinking) return false;
+    if (!S.history.length || S.aiThinking || anim) return false;
     if (statusAt(S.idx).over) return false;
     if (S.mode === 'ai' && activePos().turn !== S.playerColor) return false;
     return true;
   }
 
   function onSquareClick(e) {
+    if (anim) return;
     var s = parseInt(e.currentTarget.dataset.sq, 10);
     var pos = activePos();
     var p = pos.board[s];
@@ -306,7 +308,92 @@
   }
 
   // 수 두기 (사람/컴퓨터 공통)
+  // ------------------------------------------------------------ 이동 애니메이션
+  var REDUCED = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var MOVE_MS = 360;
+  var anim = null; // 진행 중인 이동 애니메이션
+
+  // 칸 위의 말을 복제해 화면 위에 띄우고, 원래 말은 숨김
+  function ghostOf(s, hiddenList) {
+    var pe = squares[s].querySelector('.piece');
+    var r = squares[s].getBoundingClientRect();
+    var g = document.createElement('div');
+    g.className = 'ghost';
+    g.style.left = r.left + 'px'; g.style.top = r.top + 'px';
+    g.style.width = r.width + 'px'; g.style.height = r.height + 'px';
+    var c = pe.cloneNode(true);
+    c.classList.remove('pop');
+    c.style.rotate = getComputedStyle(pe).rotate; // 마주 보기 회전 유지
+    g.appendChild(c);
+    document.body.appendChild(g);
+    pe.style.visibility = 'hidden';
+    hiddenList.push(pe);
+    return { g: g, c: c, r: r };
+  }
+
+  // 말이 출발 칸에서 도착 칸으로 부드럽게 따라감 (들어 올린 채 이동 → 내려놓기)
+  function slidePiece(from, to, lifted) {
+    var a = ghostOf(from, anim.hidden);
+    anim.els.push(a.g);
+    a.g.classList.add('moving');
+    var rt = squares[to].getBoundingClientRect();
+    var dx = rt.left - a.r.left, dy = rt.top - a.r.top;
+    var up = ' translateY(-8%) scale(1.25)';
+    a.g.animate([
+      { transform: 'translate(0px, 0px)' + (lifted ? up : ' scale(1)') },
+      { transform: 'translate(' + dx * 0.15 + 'px, ' + dy * 0.15 + 'px)' + up, offset: 0.2 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) translateY(-6%) scale(1.18)', offset: 0.82 },
+      { transform: 'translate(' + dx + 'px, ' + dy + 'px) scale(1)' }
+    ], { duration: MOVE_MS, easing: 'ease-in-out', fill: 'forwards' });
+  }
+
+  // 잡힌 말이 옆으로 쓰러지며 사라짐
+  function knockOver(s, dir) {
+    var a = ghostOf(s, anim.hidden);
+    a.g.classList.add('falling');
+    a.c.style.transformOrigin = (dir > 0 ? '80%' : '20%') + ' 92%';
+    a.c.animate([
+      { transform: 'rotate(0deg)', opacity: 1 },
+      { transform: 'rotate(' + (-8 * dir) + 'deg)', opacity: 1, offset: 0.15 },
+      { transform: 'rotate(' + (78 * dir) + 'deg) translateY(4%)', opacity: 1, offset: 0.6 },
+      { transform: 'rotate(' + (90 * dir) + 'deg) translateY(10%)', opacity: 0 }
+    ], { duration: 700, delay: MOVE_MS * 0.55, easing: 'ease-in', fill: 'forwards' });
+    var g = a.g;
+    setTimeout(function () { g.remove(); }, MOVE_MS * 0.55 + 720);
+  }
+
   function playMove(m) {
+    if (anim) return;
+    var lifted = S.selected === m.from;
+    S.selected = -1; S.targets = []; S.hint = null;
+    if (REDUCED || !squares[m.from] || !Element.prototype.animate) { commitMove(m); return; }
+    render();
+    anim = { m: m, els: [], hidden: [], timer: null };
+    if (m.captured) {
+      var capSq = m.flag === 'e' ? m.to + (Chess.isWhite(m.piece) ? 8 : -8) : m.to;
+      var dc = (m.to & 7) - (m.from & 7);
+      if (S.flipped) dc = -dc;
+      knockOver(capSq, dc ? (dc > 0 ? 1 : -1) : (Math.random() < 0.5 ? -1 : 1));
+    }
+    slidePiece(m.from, m.to, lifted);
+    if (m.flag === 'k') slidePiece(m.to + 1, m.to - 1, false);       // 캐슬링: 룩도 함께 이동
+    else if (m.flag === 'q') slidePiece(m.to - 2, m.to + 1, false);
+    anim.timer = setTimeout(finishAnim, MOVE_MS);
+  }
+
+  function clearAnim() {
+    var a = anim;
+    anim = null;
+    clearTimeout(a.timer);
+    a.els.forEach(function (e) { e.remove(); });
+    a.hidden.forEach(function (p) { p.style.visibility = ''; });
+    return a;
+  }
+  function finishAnim() { if (anim) commitMove(clearAnim().m); }   // 즉시 완료
+  function abortAnim() { if (anim) clearAnim(); }                   // 두지 않고 취소
+
+  // 수를 실제로 기록
+  function commitMove(m) {
     var base = activePos();
     var san = Chess.toSAN(Chess.clone(base), m);
     var next = Chess.clone(base);
@@ -419,6 +506,7 @@
 
   // ------------------------------------------------------------ 뒤로/앞으로
   function goTo(i) {
+    finishAnim();
     if (i < 0 || i >= S.history.length || i === S.idx) return;
     cancelAI();
     S.idx = i;
@@ -427,6 +515,7 @@
     autosave();
   }
   function undo() {
+    finishAnim();
     if (S.idx === 0) return;
     var i = S.idx - 1;
     if (S.mode === 'ai') { // 내 차례가 될 때까지 되돌림 (보통 내 수 + 컴퓨터 수 2개)
@@ -435,6 +524,7 @@
     goTo(i);
   }
   function redo() {
+    finishAnim();
     if (atEnd()) return;
     var i = S.idx + 1;
     if (S.mode === 'ai') {
@@ -500,6 +590,7 @@
   }
 
   function loadRecord(rec, mode, opts) {
+    abortAnim();
     cancelAI();
     S.mode = mode;
     if (opts.level) S.level = opts.level;
